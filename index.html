@@ -1,7 +1,8 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" translate="no">
 <head>
 <meta charset="utf-8">
+<meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>누가 모르게?</title>
 <link rel="icon" href="bae.png">
@@ -93,7 +94,7 @@ const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 const db = getDatabase(fb);
 
-const LEVELS = { easy: '저학년', normal: '고학년', hard: '중등' };
+const LEVELS = { easy: '저학년', normal: '고학년', hard: '도전!' };
 const MIN = 4, MAX = 8, DISCUSS = 60, VOTE = 30, GUESS = 30;
 const BAD = ['씨발','시발','씨바','ㅅㅂ','ㅆㅂ','병신','븅신','ㅂㅅ','개새','새끼','쌔끼','존나','졸라','ㅈㄴ','미친','ㅁㅊ','지랄','ㅈㄹ','닥쳐','꺼져','염병','엿먹','느금','니애미','애미','애비','섹스','fuck','shit','bitch','sex'];
 const LOCK = '<svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>';
@@ -195,7 +196,7 @@ function lobbyHTML() {
   const cats = WORDS.categories;
   const catName = s.cat === 'random' ? '랜덤' : (cats.find((c) => c.id === s.cat)?.name || '랜덤');
   const ps = Object.entries(players()).sort((a, b) => a[1].at - b[1].at);
-  const modes = [['know', '누가 모르게?', '라이어는 제시어를 몰라요'], ['diff', '누가 다르게?', '한 명만 다른 단어를 받아요']];
+  const modes = [['know', '누가 모르게?', '한 명은 제시어를 몰라요'], ['diff', '누가 다르게?', '한 명만 다른 단어를 받아요']];
   let settings;
   if (host) {
     settings = `
@@ -305,6 +306,7 @@ function gameHTML() {
     <span class="chip">${g.mode === 'diff' ? '누가 다르게? · ' : ''}${esc(g.cat)} · ${LEVELS[g.level]}</span>
   </div>
   ${panel}
+  ${isHost() && st !== 'guess' ? '<button class="btn white sm" data-act="restart">모르는 단어예요! 새 제시어로 다시 시작</button>' : ''}
   </div><div class="c2 mid">
   <div class="col" style="margin-top:auto;gap:10px">
     <div class="center" style="font-size:18px">내 제시어</div>
@@ -349,6 +351,10 @@ function modalHTML() {
     inner = `<h2 style="font-size:24px">${esc(nameOf(modal.u))} 친구를 내보낼까요?</h2>
     <p class="muted" style="margin:0">내보낸 친구는 이 방에 다시 들어올 수 없어요.</p>
     <div class="row"><button class="btn white sm" data-act="close">취소</button><button class="btn red sm" data-act="kickYes">내보내기</button></div>`;
+  } else if (modal.type === 'restart') {
+    inner = `<h2 style="font-size:24px">새 제시어로 다시 시작할까요?</h2>
+    <p class="muted" style="margin:0;line-height:1.5">모두 모르는 단어가 나왔을 때 써요.<br>제시어와 라이어를 새로 정해서 처음부터 다시 해요.</p>
+    <div class="row"><button class="btn white sm" data-act="close">취소</button><button class="btn sm" data-act="restartYes">다시 시작</button></div>`;
   } else if (modal.type === 'help') {
     inner = `<h2 style="font-size:26px">게임 방법</h2>
     <div class="help col" style="gap:8px">
@@ -525,6 +531,8 @@ app.addEventListener('click', async (e) => {
   else if (act === 'kick') { modal = { type: 'kick', u: b.dataset.u }; render(); }
   else if (act === 'kickYes') { const u = modal.u; modal = null; render(); update(roomRef(), { ['players/' + u]: null, ['kicked/' + u]: true }); }
   else if (act === 'start') startGame();
+  else if (act === 'restart') { modal = { type: 'restart' }; render(); }
+  else if (act === 'restartYes') { modal = null; render(); startGame(); }
   else if (act === 'leave') { if (isHost()) { modal = { type: 'leave' }; render(); } else leave(); }
   else if (act === 'leaveYes') leave();
   else if (act === 'skip') { const g = room.game; set(roomRef('skip/' + g.order[g.turn]), g.turn); }
