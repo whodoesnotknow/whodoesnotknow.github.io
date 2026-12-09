@@ -78,8 +78,8 @@ body.wide .c2.mid>.col[style*="margin-top:auto"]{margin-top:0!important}
 <div id="app"><p class="center">불러오는 중...</p></div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserSessionPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, get, set, update, remove, onValue, runTransaction, onDisconnect } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, get, set, update, remove, onValue, runTransaction, onDisconnect, goOnline, goOffline } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyC0Oa7nzuOTa5oR0dVRWSP4o16DPEmUZPk",
@@ -93,6 +93,11 @@ const firebaseConfig = {
 const fb = initializeApp(firebaseConfig);
 const auth = getAuth(fb);
 const db = getDatabase(fb);
+// 첫 화면에서는 연결하지 않아요. 방에 들어갈 때만 연결해서 동시 접속 수를 아껴요.
+goOffline(db);
+let online = false;
+const connect = () => { if (!online) { goOnline(db); online = true; } };
+const disconnect = () => { if (online) { goOffline(db); online = false; } };
 
 const LEVELS = { easy: '저학년', normal: '고학년', hard: '도전!' };
 const MIN = 4, MAX = 8, DISCUSS = 60, VOTE = 30, GUESS = 30;
@@ -148,9 +153,15 @@ applyLayout();
 
 // ---------- 시작 ----------
 onValue(ref(db, '.info/serverTimeOffset'), (s) => { offset = s.val() || 0; });
-setPersistence(auth, browserSessionPersistence)
-  .then(() => signInAnonymously(auth))
-  .catch((e) => { console.error(e); app.innerHTML = '<p class="center">연결에 실패했어요. 새로고침해 주세요.</p>'; });
+// 같은 기기는 같은 사용자로 기억해요 (새로 가입이 너무 많아지면 Firebase가 잠시 막기 때문)
+setPersistence(auth, browserLocalPersistence)
+  .then(() => { if (!auth.currentUser) return signInAnonymously(auth); })
+  .catch((e) => {
+    console.error(e);
+    const why = e && e.code === 'auth/too-many-requests' ? '접속하는 사람이 너무 많아요. 몇 분 뒤에 다시 해 주세요.'
+      : e && e.code === 'auth/network-request-failed' ? '인터넷 연결을 확인해 주세요.' : '연결에 실패했어요. 새로고침해 주세요.';
+    app.innerHTML = '<p class="center">' + why + '</p>';
+  });
 onAuthStateChanged(auth, (u) => { if (u) { uid = u.uid; render(); } });
 // 처음 온 사람에게는 게임 방법을 먼저 보여줘요
 try { if (!localStorage.getItem('seenHelp')) { modal = { type: 'help' }; localStorage.setItem('seenHelp', '1'); } } catch (e) {}
@@ -280,7 +291,7 @@ function gameHTML() {
     <div class="grid2">${others.map(([u, p]) => `<button class="pick ${v[uid] === u ? 'on' : ''}" data-act="vote" data-u="${u}" ${v[uid] ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}</div>`;
   } else if (st === 'guess') {
     const myGuess = room.guess?.[uid];
-    if (secret?.liar) {
+    if (secret?.liar && secret.round === g.round) {
       panel = `
       <div class="box dark row" style="align-items:center;justify-content:space-between">
         <div><div style="font-size:26px">들켰어요!</div><div style="font-size:15px;color:#E9DCC8">제시어를 맞히면 역전승이에요</div></div>
@@ -296,10 +307,11 @@ function gameHTML() {
       </div>`;
     }
   }
+  const mine = secret && secret.round === g.round ? secret : null;
   let card;
-  if (!secret) card = '<div class="rev">불러오는 중...</div>';
-  else if (secret.liar) card = `<div class="rev"><div style="font-size:16px;color:#F7C97A">쉿, 비밀이에요</div><div style="font-size:34px">당신은 술래!</div><div style="font-size:14px">제시어를 몰라요. 들키지 마세요!</div></div>`;
-  else card = `<div class="rev"><div style="font-size:16px;color:var(--soft)">제시어</div><div class="word">${esc(secret.word)}</div><div style="font-size:14px">술래가 눈치채지 않게 설명해요</div></div>`;
+  if (!mine) card = '<div class="rev">불러오는 중...</div>';
+  else if (mine.liar) card = `<div class="rev"><div style="font-size:16px;color:#F7C97A">쉿, 비밀이에요</div><div style="font-size:34px">당신은 술래!</div><div style="font-size:14px">제시어를 몰라요. 들키지 마세요!</div></div>`;
+  else card = `<div class="rev"><div style="font-size:16px;color:var(--soft)">제시어</div><div class="word">${esc(mine.word)}</div><div style="font-size:14px">술래가 눈치채지 않게 설명해요</div></div>`;
   return `<div class="cols"><div class="c1">
   <div class="row" style="justify-content:space-between;align-items:center">
     <span style="font-size:18px">방 ${code}</span>
@@ -310,7 +322,7 @@ function gameHTML() {
   </div><div class="c2 mid">
   <div class="col" style="margin-top:auto;gap:10px">
     <div class="center" style="font-size:18px">내 제시어</div>
-    <div id="secret" class="secret ${secret?.liar ? 'liar' : ''}">
+    <div id="secret" class="secret ${mine?.liar ? 'liar' : ''}">
       <div class="hid">${LOCK}<span>가려져 있어요</span></div>${card}
     </div>
     <button class="btn hold" data-hold>누르고 있는 동안 보여요</button>
@@ -383,27 +395,57 @@ function checkName() {
   return name.slice(0, 8);
 }
 
+let busy = false;
+// 일정 시간 안에 끝나지 않으면 실패로 처리해요
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]);
+function setBusy(on, label) {
+  busy = on;
+  document.querySelectorAll('[data-act="create"],[data-act="join"]').forEach((b) => {
+    b.disabled = on;
+    if (on && b.dataset.act === label) { b.dataset.text = b.textContent; b.textContent = '잠깐만요...'; }
+    else if (!on && b.dataset.text) b.textContent = b.dataset.text;
+  });
+}
+function failMsg(e) {
+  const m = String((e && (e.code || e.message)) || '');
+  if (m.includes('timeout')) return '인터넷이 느려요. 다시 눌러 주세요';
+  if (m.toLowerCase().includes('permission')) return '권한 문제가 있어요. 새로고침 후 다시 해 주세요';
+  return '방을 만들지 못했어요. 다시 눌러 주세요';
+}
 async function createRoom() {
+  if (busy) return;
   const name = checkName(); if (!name) return;
+  if (!uid) { toast('아직 연결 중이에요. 잠시 후 다시 눌러 주세요'); return; }
+  setBusy(true, 'create'); connect();
+  try { await createRoomInner(name); } finally { if (!code) { setBusy(false); disconnect(); } else busy = false; }
+}
+async function createRoomInner(name) {
+  let lastErr = null;
   for (let i = 0; i < 20; i++) {
     const c = String(Math.floor(1000 + Math.random() * 9000));
     try {
-      const r = await runTransaction(ref(db, 'rooms/' + c), (cur) => {
+      const r = await withTimeout(runTransaction(ref(db, 'rooms/' + c), (cur) => {
         if (cur !== null) return;
         return { host: uid, status: 'lobby', createdAt: Date.now(), settings: { cat: 'random', level: 'easy', time: 20, mode: 'know' }, players: { [uid]: { name, at: Date.now() } } };
-      });
+      }, { applyLocally: false }), 10000);
       if (r.committed) { enter(c, true); return; }
-    } catch (e) { console.error(e); }
+    } catch (e) { console.error(e); lastErr = e; if (String(e.message).includes('timeout')) break; }
   }
-  toast('방을 만들지 못했어요. 다시 눌러 주세요');
+  toast(failMsg(lastErr));
 }
 
 async function joinRoom() {
+  if (busy) return;
   const name = checkName(); if (!name) return;
+  if (!uid) { toast('아직 연결 중이에요. 잠시 후 다시 눌러 주세요'); return; }
+  setBusy(true, 'join'); connect();
+  try { await joinRoomInner(name); } finally { if (!code) { setBusy(false); disconnect(); } else busy = false; }
+}
+async function joinRoomInner(name) {
   const c = homeCode.trim();
   if (!/^\d{4}$/.test(c)) { toast('방 코드 4자리를 적어 주세요'); return; }
   let r;
-  try { r = (await get(ref(db, 'rooms/' + c))).val(); } catch (e) { toast('연결에 문제가 있어요'); return; }
+  try { r = (await withTimeout(get(ref(db, 'rooms/' + c)), 10000)).val(); } catch (e) { toast(String(e.message).includes('timeout') ? '인터넷이 느려요. 다시 눌러 주세요' : '연결에 문제가 있어요'); return; }
   if (!r) { toast('그런 방이 없어요'); return; }
   if (r.kicked?.[uid]) { toast('이 방에는 다시 들어갈 수 없어요'); return; }
   if (r.players?.[uid]) { enter(c, r.host === uid); return; }
@@ -433,6 +475,7 @@ function exitRoom(msg) {
   unsubs.forEach((u) => u()); unsubs = [];
   dcRefs.forEach((r) => onDisconnect(r).cancel().catch(() => {})); dcRefs = [];
   code = null; room = null; secret = null; hostMeta = null; modal = null;
+  setTimeout(() => { if (!code) disconnect(); }, 1500);
   render();
   if (msg) toast(msg);
 }
@@ -446,7 +489,9 @@ async function leave() {
 }
 
 // ---------- 방장이 하는 일 ----------
+let starting = false;
 async function startGame() {
+  if (starting) return;
   const ids = Object.keys(players());
   if (ids.length < MIN) { toast(MIN + '명부터 시작할 수 있어요'); return; }
   const s = room.settings, cats = WORDS.categories;
@@ -455,16 +500,19 @@ async function startGame() {
   const word = pickOne(list);
   const liar = pickOne(ids);
   const liarWord = s.mode === 'diff' ? pickOne(list.filter((w) => w !== word)) : null;
+  if (s.mode === 'diff' && (!liarWord || liarWord === word)) { toast('다시 눌러 주세요'); return; }
+  const round = Date.now();
   const names = {}; ids.forEach((u) => { names[u] = players()[u].name; });
   hostMeta = { liar, word, liarWord, catId: cat.id };
   const sec = {};
-  ids.forEach((u) => { sec[u] = u === liar ? (s.mode === 'diff' ? { word: liarWord } : { liar: true }) : { word }; });
-  hostBusy = true;
+  ids.forEach((u) => { sec[u] = u === liar ? (s.mode === 'diff' ? { word: liarWord, round } : { liar: true, round }) : { word, round }; });
+  hostBusy = true; starting = true;
   try {
     await set(ref(db, 'secrets/' + code), sec);
     await update(roomRef(), { status: 'desc', votes: null, skip: null, guess: null, result: null,
-      game: { cat: cat.name, level: s.level, mode: s.mode, time: s.time, order: shuffle(ids), names, turn: 0, phaseEnd: now() + s.time * 1000 } });
+      game: { cat: cat.name, level: s.level, mode: s.mode, time: s.time, order: shuffle(ids), names, round, turn: 0, phaseEnd: now() + s.time * 1000 } });
   } catch (e) { console.error(e); hostBusy = false; toast('시작하지 못했어요. 다시 눌러 주세요'); }
+  finally { starting = false; }
 }
 
 function hostWrite(data) {
