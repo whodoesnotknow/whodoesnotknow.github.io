@@ -5,6 +5,17 @@
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>누가 모르게?</title>
+<meta name="description" content="제시어를 모르는 친구를 찾아라! 친구들과 함께하는 말하기 추리 게임">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://whodoesnotknow.github.io/">
+<meta property="og:title" content="누가 모르게?">
+<meta property="og:description" content="제시어를 모르는 친구를 찾아라! 친구들과 함께하는 말하기 추리 게임">
+<meta property="og:image" content="https://whodoesnotknow.github.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://whodoesnotknow.github.io/og.png">
+<meta name="theme-color" content="#FEF3E0">
 <link rel="icon" href="bae.png?v=2">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
@@ -85,7 +96,12 @@ body.wide .c2.mid>.col[style*="margin-top:auto"]{margin-top:0!important}
 </style>
 </head>
 <body>
-<div id="app"><p class="center">불러오는 중...</p></div>
+<div id="app">
+  <div class="center"><span class="pill">쉿! 한 명은 몰라요</span></div>
+  <div class="hero" style="--s:200px"><span class="q q1" aria-hidden="true">?</span><span class="q q2" aria-hidden="true">?</span><span class="q q3" aria-hidden="true">?</span><span class="q q4" aria-hidden="true">?</span><img src="bae.png?v=2" alt="배 캐릭터"></div>
+  <h1 class="logo" style="margin-top:-8px">누가 모르게?</h1>
+  <p class="muted center" style="margin:0">불러오는 중...</p>
+</div>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import { getAuth, signInAnonymously, onAuthStateChanged, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -193,9 +209,9 @@ fetch('words.json').then((r) => r.json()).then((d) => { WORDS = d; render(); })
 
 // ---------- 화면 ----------
 function render() {
-  if (!uid || !WORDS) { app.innerHTML = '<p class="center">불러오는 중...</p>'; return; }
   let html;
   if (!code) html = homeHTML();
+  else if (!WORDS) html = '<p class="center">불러오는 중...</p>';
   else if (!room) html = '<p class="center">방에 들어가는 중...</p>';
   else if (room.status === 'lobby') html = lobbyHTML();
   else if (room.status === 'result') html = resultHTML();
