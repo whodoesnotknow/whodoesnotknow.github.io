@@ -5,7 +5,7 @@
 <meta name="google" content="notranslate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>누가 모르게?</title>
-<link rel="icon" href="bae.png">
+<link rel="icon" href="bae.png?v=2">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#FEF3E0;--line:#F5DDB8;--brown:#5A3A28;--dark:#3B2418;--soft:#7A5A44;--yellow:#F0B43C;--green:#7CC66A;--paper:#FFFDF8;--red:#C8553D}
@@ -207,7 +207,7 @@ function render() {
 function homeHTML() {
   return `<div class="cols"><div class="c1">
   <div class="center"><span class="pill">쉿! 한 명은 몰라요</span></div>
-  <div class="hero" style="--s:200px"><span class="q q1" aria-hidden="true">?</span><span class="q q2" aria-hidden="true">?</span><span class="q q3" aria-hidden="true">?</span><span class="q q4" aria-hidden="true">?</span><img src="bae.png" alt="배 캐릭터"></div>
+  <div class="hero" style="--s:200px"><span class="q q1" aria-hidden="true">?</span><span class="q q2" aria-hidden="true">?</span><span class="q q3" aria-hidden="true">?</span><span class="q q4" aria-hidden="true">?</span><img src="bae.png?v=2" alt="배 캐릭터"></div>
   <h1 class="logo" style="margin-top:-8px">누가 모르게?</h1>
   <div class="box" style="padding:12px 14px;border-width:3px">
     <p style="margin:0;font-size:15px;line-height:1.55;text-align:center">친구들과 함께하는 <b style="font-weight:400;color:#C98A10">말하기 추리 게임</b>이에요.<br>모두 같은 제시어를 받지만, 딱 한 명 <b style="font-weight:400;color:#C98A10">술래</b>만 몰라요.<br>말로 설명하고 토론해서 술래를 찾아보세요!</p>
@@ -358,7 +358,7 @@ function resultHTML() {
   const votes = r.votes ? Object.entries(r.votes).sort((a, b) => b[1] - a[1]).map(([u, c]) => `${esc(nameOf(u))} ${c}표`).join(', ') : '';
   return `<div class="cols"><div class="c1">
   <div class="center"><span class="pill">게임 끝!</span></div>
-  <div class="hero" style="--s:150px"><span class="q q1" aria-hidden="true">?</span><span class="q q2" aria-hidden="true">?</span><span class="q q3" aria-hidden="true">?</span><span class="q q4" aria-hidden="true">?</span><img src="bae.png" alt="배 캐릭터"></div>
+  <div class="hero" style="--s:150px"><span class="q q1" aria-hidden="true">?</span><span class="q q2" aria-hidden="true">?</span><span class="q q3" aria-hidden="true">?</span><span class="q q4" aria-hidden="true">?</span><img src="bae.png?v=2" alt="배 캐릭터"></div>
   <h1 class="logo" style="font-size:44px;margin-top:-6px;color:${win ? 'var(--green)' : 'var(--yellow)'}">${win ? '탐정 승리!' : '술래 승리!'}</h1>
   <p class="muted center" style="margin:0;font-size:16px">${esc(r.reason)}</p>
   </div><div class="c2 mid">
