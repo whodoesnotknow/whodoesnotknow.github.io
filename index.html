@@ -70,7 +70,17 @@ body.wide .cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);g
 body.wide .c1,body.wide .c2{display:flex;flex-direction:column;gap:14px;min-width:0}
 body.wide .c2.mid{justify-content:center}
 body.wide .c2.mid>.col[style*="margin-top:auto"]{margin-top:0!important}
-.layout{position:fixed;top:10px;right:10px;z-index:15;height:36px;border:2px solid var(--brown);border-radius:999px;background:var(--paper);font-size:14px;padding:0 12px;display:flex;align-items:center;gap:6px}
+.vbar{position:fixed;top:10px;right:10px;z-index:15;display:flex;gap:6px;align-items:center}
+.vbar button{min-height:38px;min-width:38px;border:2px solid var(--brown);border-radius:12px;background:var(--paper);color:var(--brown);box-shadow:0 2px 0 var(--brown);padding:0 10px;font-size:15px;display:flex;align-items:center;justify-content:center;gap:5px}
+.vbar button:active{transform:translateY(2px);box-shadow:none}
+.vbar .lay{background:var(--yellow)}
+.hero{position:relative;width:calc(var(--s) * 1.7);height:var(--s);margin:0 auto;flex:none}
+.hero img{position:relative;z-index:1;display:block;height:100%;width:auto;margin:0 auto;filter:drop-shadow(0 6px 0 rgba(90,58,40,.15))}
+.hero .q{position:absolute;font-size:calc(var(--s) * .34);line-height:1;color:#F7C97A;-webkit-text-stroke:2px #E9B45E;paint-order:stroke fill;opacity:.85;z-index:0}
+.hero .q1{left:2%;top:4%;transform:rotate(-16deg)}
+.hero .q2{right:0;top:-6%;font-size:calc(var(--s) * .46);transform:rotate(14deg);color:#F2B9A0;-webkit-text-stroke-color:#E39A82}
+.hero .q3{left:10%;bottom:0;font-size:calc(var(--s) * .24);transform:rotate(10deg);color:#F2B9A0;-webkit-text-stroke-color:#E39A82}
+.hero .q4{right:9%;bottom:6%;font-size:calc(var(--s) * .28);transform:rotate(-10deg)}
 .link{background:none;border:none;color:var(--soft);font-size:15px;text-decoration:underline;padding:8px}
 </style>
 </head>
@@ -126,28 +136,41 @@ function toast(msg) {
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2600);
 }
 
-// ---------- 폰/태블릿 화면 ----------
-const LAYOUTS = { auto: '자동', phone: '폰', tablet: '태블릿' };
-let layout = 'auto';
-try { layout = localStorage.getItem('layout') || 'auto'; } catch (e) {}
-const layoutBtn = document.createElement('button');
-layoutBtn.className = 'layout';
-layoutBtn.addEventListener('click', () => {
-  const keys = Object.keys(LAYOUTS);
-  layout = keys[(keys.indexOf(layout) + 1) % keys.length];
-  try { localStorage.setItem('layout', layout); } catch (e) {}
+// ---------- 화면 크기 · 폰/태블릿 ----------
+const LAYOUTS = { auto: '자동 맞춤', phone: '폰 화면', tablet: '태블릿 화면' };
+const ICON = {
+  phone: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect></svg>',
+  tablet: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"></rect></svg>',
+  auto: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"></path></svg>'
+};
+const keep = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const read = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+let layout = read('layout') || 'auto';
+if (!LAYOUTS[layout]) layout = 'auto';
+let zoom = +(read('zoom') || 100);
+const vbar = document.createElement('div');
+vbar.className = 'vbar'; vbar.setAttribute('aria-label', '화면 조정');
+vbar.innerHTML = '<button data-z="out" aria-label="작게">－</button><button data-z="reset" id="zl" title="100%로">100%</button><button data-z="in" aria-label="크게">＋</button><button class="lay" data-z="lay" id="lay"></button>';
+document.body.appendChild(vbar);
+function applyLayout() {
+  zoom = Math.min(150, Math.max(60, zoom));
+  document.documentElement.style.zoom = zoom / 100;
+  const w = window.innerWidth / (zoom / 100);
+  const wide = layout === 'tablet' || (layout === 'auto' && w >= 760);
+  document.body.classList.toggle('wide', wide);
+  document.getElementById('zl').textContent = zoom + '%';
+  const lb = document.getElementById('lay');
+  lb.innerHTML = ICON[layout] + LAYOUTS[layout];
+  lb.setAttribute('aria-label', '화면 모양 바꾸기, 지금 ' + LAYOUTS[layout]);
+  keep('zoom', zoom); keep('layout', layout);
+}
+vbar.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-z]'); if (!b) return;
+  const a = b.dataset.z;
+  if (a === 'in') zoom += 10; else if (a === 'out') zoom -= 10; else if (a === 'reset') zoom = 100;
+  else if (a === 'lay') layout = { auto: 'phone', phone: 'tablet', tablet: 'auto' }[layout];
   applyLayout();
 });
-document.body.appendChild(layoutBtn);
-function applyLayout() {
-  const wide = layout === 'tablet' || (layout === 'auto' && window.innerWidth >= 760);
-  document.body.classList.toggle('wide', wide);
-  layoutBtn.innerHTML = (wide
-    ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"></rect></svg>'
-    : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"></rect></svg>')
-    + '화면: ' + LAYOUTS[layout];
-  layoutBtn.setAttribute('aria-label', '화면 모양 바꾸기, 지금 ' + LAYOUTS[layout]);
-}
 window.addEventListener('resize', applyLayout);
 applyLayout();
 
@@ -184,7 +207,7 @@ function render() {
 function homeHTML() {
   return `<div class="cols"><div class="c1">
   <div class="center"><span class="pill">쉿! 한 명은 몰라요</span></div>
-  <img src="bae.png" alt="배 캐릭터" style="width:200px;height:200px;margin:0 auto;display:block;border-radius:40px">
+  <div class="hero" style="--s:200px"><span class="q q1" aria-hidden="true">?</span><span class="q q2" aria-hidden="true">?</span><span class="q q3" aria-hidden="true">?</span><span class="q q4" aria-hidden="true">?</span><img src="bae.png" alt="배 캐릭터"></div>
   <h1 class="logo" style="margin-top:-8px">누가 모르게?</h1>
   <div class="box" style="padding:12px 14px;border-width:3px">
     <p style="margin:0;font-size:15px;line-height:1.55;text-align:center">친구들과 함께하는 <b style="font-weight:400;color:#C98A10">말하기 추리 게임</b>이에요.<br>모두 같은 제시어를 받지만, 딱 한 명 <b style="font-weight:400;color:#C98A10">술래</b>만 몰라요.<br>말로 설명하고 토론해서 술래를 찾아보세요!</p>
@@ -335,7 +358,7 @@ function resultHTML() {
   const votes = r.votes ? Object.entries(r.votes).sort((a, b) => b[1] - a[1]).map(([u, c]) => `${esc(nameOf(u))} ${c}표`).join(', ') : '';
   return `<div class="cols"><div class="c1">
   <div class="center"><span class="pill">게임 끝!</span></div>
-  <img src="bae.png" alt="배 캐릭터" style="width:150px;height:150px;margin:0 auto;display:block;border-radius:32px">
+  <div class="hero" style="--s:150px"><span class="q q1" aria-hidden="true">?</span><span class="q q2" aria-hidden="true">?</span><span class="q q3" aria-hidden="true">?</span><span class="q q4" aria-hidden="true">?</span><img src="bae.png" alt="배 캐릭터"></div>
   <h1 class="logo" style="font-size:44px;margin-top:-6px;color:${win ? 'var(--green)' : 'var(--yellow)'}">${win ? '탐정 승리!' : '술래 승리!'}</h1>
   <p class="muted center" style="margin:0;font-size:16px">${esc(r.reason)}</p>
   </div><div class="c2 mid">
